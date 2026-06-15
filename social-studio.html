@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Social Studio — Gerador de conteúdo com IA</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f9f9f9;
+    --bg3: #f0f0f0;
+    --text: #111111;
+    --text2: #555555;
+    --text3: #999999;
+    --border: #e0e0e0;
+    --border2: #cccccc;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── HEADER ── */
+  .app-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 56px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .brand i { font-size: 20px; }
+  .brand small { font-size: 10px; color: var(--text3); background: var(--bg3); padding: 2px 6px; border-radius: 10px; font-weight: 400; }
+  .api-section { display: flex; align-items: center; gap: 8px; }
+  .api-section label { font-size: 12px; color: var(--text2); }
+  .api-section input { padding: 6px 10px; border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 12px; width: 220px; font-family: monospace; }
+  .api-section input:focus { outline: 2px solid #111; outline-offset: 1px; }
+
+  /* ── NAV ── */
+  .nav-wrap { border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 24px; display: flex; gap: 2px; overflow-x: auto; }
+  .nav-tab {
+    display: flex; align-items: center; gap: 6px;
+    padding: 12px 16px;
+    border: none; background: transparent; cursor: pointer;
+    font-size: 13px; color: var(--text2);
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color .15s, border-color .15s;
+  }
+  .nav-tab i { font-size: 15px; }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+
+  /* ── LAYOUT ── */
+  .main { max-width: 1100px; margin: 0 auto; padding: 28px 24px; }
+  .panel { display: none; animation: fadein .18s ease; }
+  .panel.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .sec-title { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .sec-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.5rem; }
+
+  /* ── GRID ── */
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .g3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .g4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+  .full { grid-column: 1/-1; }
+  @media(max-width:700px){ .g2,.g3,.g4{ grid-template-columns:1fr; } }
+
+  /* ── FORM ── */
+  .fgroup { display: flex; flex-direction: column; gap: 5px; }
+  .fgroup label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  select, input[type=text], input[type=password], textarea {
+    width: 100%; padding: 8px 11px;
+    border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    font-size: 13px; font-family: var(--font);
+    background: var(--bg); color: var(--text);
+    transition: border-color .15s;
+  }
+  select:focus, input:focus, textarea:focus { outline: none; border-color: #111; }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ── BUTTONS ── */
+  .btn { padding: 9px 18px; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: opacity .15s, background .15s; font-family: var(--font); }
+  .btn-primary { background: #111; color: #fff; }
+  .btn-primary:hover { opacity: .85; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-sec { background: transparent; border: 1px solid var(--border2); color: var(--text2); }
+  .btn-sec:hover { background: var(--bg2); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-full { width: 100%; justify-content: center; }
+  .plat-btn { padding: 5px 13px; border: 1px solid var(--border); border-radius: 20px; font-size: 12px; cursor: pointer; background: transparent; color: var(--text2); font-family: var(--font); transition: background .15s; }
+  .plat-btn.sel { background: #111; color: #fff; border-color: #111; }
+  .chip { padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px; font-size: 11px; cursor: pointer; color: var(--text2); background: transparent; font-family: var(--font); }
+  .chip:hover { background: var(--bg2); }
+
+  /* ── CARDS ── */
+  .card { background: var(--bg2); border-radius: var(--radius); padding: 1rem 1.25rem; }
+  .metric-card { background: var(--bg2); border-radius: var(--radius-sm); padding: .875rem 1rem; }
+  .metric-val { font-size: 22px; font-weight: 600; color: var(--text); }
+  .metric-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* ── PILLS ── */
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .pill-purple { background: #ede9fe; color: #5b21b6; }
+  .pill-pink { background: #fce7f3; color: #9d174d; }
+  .pill-blue { background: #dbeafe; color: #1e40af; }
+  .pill-green { background: #d1fae5; color: #065f46; }
+  .pill-navy { background: #bfdbfe; color: #1e3a8a; }
+  .pill-teal { background: #ccfbf1; color: #0f766e; }
+
+  /* ── COLOR SWATCHES ── */
+  .cswatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; flex-shrink: 0; }
+  .cswatch.sel { border-color: #111; }
+  .color-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ── STATUS ── */
+  .status { font-size: 12px; color: var(--text2); min-height: 16px; margin-top: 6px; }
+  .prog-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; display: none; margin-top: 6px; }
+  .prog-fill { height: 100%; background: #111; border-radius: 2px; transition: width .3s; width: 0%; }
+
+  /* ── CARROSSEL ── */
+  .slide-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; margin-top: 1.5rem; }
+  .scard { min-width: 180px; height: 240px; border-radius: 10px; border: 1px solid var(--border); padding: 1rem; display: flex; flex-direction: column; justify-content: space-between; }
+  .scard-num { font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+  .scard-title { font-size: 13px; font-weight: 600; line-height: 1.4; flex: 1; display: flex; align-items: center; }
+  .scard-body { font-size: 11px; color: var(--text2); line-height: 1.55; }
+  .scard-cta { font-size: 10px; font-weight: 600; padding: 5px 10px; border-radius: 20px; text-align: center; margin-top: 6px; }
+
+  /* ── PHONE ── */
+  .phone { width: 280px; border: 2px solid #222; border-radius: 32px; overflow: hidden; background: #fff; box-shadow: 0 0 0 5px var(--bg3); }
+  .phone-notch { height: 24px; background: #111; display: flex; align-items: center; justify-content: center; }
+  .phone-notch-dot { width: 50px; height: 5px; background: #333; border-radius: 3px; }
+  .phone-screen { overflow-y: auto; max-height: 520px; background: #fff; }
+
+  /* ── CALENDAR ── */
+  .cal-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; }
+  .day-hdr { text-align: center; font-size: 10px; color: var(--text3); padding: 4px 0; font-weight: 500; }
+  .day-cell { min-height: 68px; border: 1px solid var(--border); border-radius: 6px; padding: 5px; cursor: pointer; }
+  .day-cell:hover { border-color: #999; }
+  .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+  .day-cell.today { border-color: #111; background: var(--bg2); }
+  .dnum { font-size: 10px; color: var(--text3); margin-bottom: 3px; }
+  .dnum.tod { font-weight: 600; color: var(--text); }
+  .dp { border-radius: 3px; padding: 1px 4px; font-size: 9px; font-weight: 500; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── DESIGNER ── */
+  .dots-anim { display: flex; gap: 5px; justify-content: center; margin: 1rem 0; }
+  .dots-anim span { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); animation: bnc 1.2s infinite; }
+  .dots-anim span:nth-child(2) { animation-delay: .2s; }
+  .dots-anim span:nth-child(3) { animation-delay: .4s; }
+  @keyframes bnc { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-7px); } }
+
+  /* ── MODAL ── */
+  .modal-wrap { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); align-items: center; justify-content: center; z-index: 200; }
+  .modal-wrap.open { display: flex; }
+  .modal { background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border2); padding: 1.5rem; width: 340px; max-width: 95vw; }
+  .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 1rem; }
+
+  /* ── IA CHAT ── */
+  .ia-msgs { padding: 12px; min-height: 200px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .ia-msg { padding: 10px 13px; border-radius: var(--radius-sm); font-size: 13px; line-height: 1.6; max-width: 88%; }
+  .ia-msg.ai { background: var(--bg2); color: var(--text); align-self: flex-start; }
+  .ia-msg.user { background: #111; color: #fff; align-self: flex-end; }
+
+  /* ── NOTICE ── */
+  .notice { background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 12px; color: #92400e; margin-bottom: 1.25rem; display: flex; align-items: flex-start; gap: 8px; }
+  .notice i { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── EXPORT THUMBS ── */
+  #exp-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="brand">
+    <i class="ti ti-brand-instagram"></i>
+    Social Studio <small>beta</small>
+  </div>
+  <div class="api-section">
+    <label for="api-key">Chave Anthropic API:</label>
+    <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off" />
+    <a href="https://console.anthropic.com/keys" target="_blank" class="btn btn-sec btn-sm" style="text-decoration:none;">Obter chave</a>
+  </div>
+</header>
+
+<!-- NAVIGATION -->
+<nav class="nav-wrap">
+  <button class="nav-tab active" onclick="goTab('carrossel',this)"><i class="ti ti-layout-columns"></i>Carrossel</button>
+  <button class="nav-tab" onclick="goTab('designer',this)"><i class="ti ti-brush"></i>IA Designer</button>
+  <button class="nav-tab" onclick="goTab('preview',this)"><i class="ti ti-device-mobile"></i>Preview</button>
+  <button class="nav-tab" onclick="goTab('calendario',this)"><i class="ti ti-calendar"></i>Calendário</button>
+  <button class="nav-tab" onclick="goTab('exportar',this)"><i class="ti ti-download"></i>Exportar</button>
+  <button class="nav-tab" onclick="goTab('ia',this)"><i class="ti ti-robot"></i>IA Estratégica</button>
+</nav>
+
+<main class="main">
+
+  <!-- ════ CARROSSEL ════ -->
+  <div class="panel active" id="panel-carrossel">
+    <p class="sec-title">Gerador de carrossel</p>
+    <p class="sec-sub">Descreva o tema e a IA cria os slides prontos para postar</p>
+    <div class="notice"><i class="ti ti-info-circle"></i>Insira sua chave da API Anthropic no campo do cabeçalho para usar os recursos de IA.</div>
+    <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;" id="c-plats">
+      <button class="plat-btn sel" onclick="selP(this)">Instagram</button>
+      <button class="plat-btn" onclick="selP(this)">LinkedIn</button>
+      <button class="plat-btn" onclick="selP(this)">TikTok</button>
+    </div>
+    <div class="g2" style="margin-bottom:10px;">
+      <div class="fgroup"><label>Nicho</label>
+        <select id="c-nicho"><option value="">Selecione...</option><option>Marketing digital</option><option>Saúde e bem-estar</option><option>Finanças pessoais</option><option>Moda e estilo</option><option>Tecnologia</option><option>Educação</option><option>Empreendedorismo</option><option>Gastronomia</option></select></div>
+      <div class="fgroup"><label>Objetivo</label>
+        <select id="c-obj"><option>Educar / informar</option><option>Vender</option><option>Engajar</option><option>Construir autoridade</option><option>Gerar leads</option></select></div>
+      <div class="fgroup"><label>Tom de voz</label>
+        <select id="c-tom"><option>Profissional</option><option>Descontraído</option><option>Inspirador</option><option>Direto ao ponto</option><option>Humorístico</option></select></div>
+      <div class="fgroup"><label>Número de slides</label>
+        <select id="c-slides"><option value="5">5 slides</option><option value="7" selected>7 slides</option><option value="10">10 slides</option></select></div>
+      <div class="fgroup full"><label>Tema / assunto (quanto mais detalhes, melhor)</label>
+        <textarea id="c-tema" placeholder="Ex: 5 erros que impedem crescimento no Instagram e como corrigir cada um..."></textarea></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="btn-car" onclick="gerarCarrossel()"><i class="ti ti-sparkles"></i>Gerar com IA</button>
+      <button class="btn btn-sec btn-sm" onclick="goTab('exportar',document.querySelectorAll('.nav-tab')[4])">Exportar slides →</button>
+    </div>
+    <div class="status" id="c-status"></div>
+    <div class="prog-bar" id="c-prog"><div class="prog-fill" id="c-progfill"></div></div>
+    <div class="slide-scroll" id="c-result"></div>
+  </div>
+
+  <!-- ════ IA DESIGNER ════ -->
+  <div class="panel" id="panel-designer">
+    <p class="sec-title">IA Designer</p>
+    <p class="sec-sub">Passe um briefing e a IA cria o design completo — paleta, tipografia e slides visuais</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div>
+        <div class="card" style="margin-bottom:10px;">
+          <p style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;">Briefing</p>
+          <textarea id="d-brief" style="min-height:100px;border:none;padding:0;font-size:13px;" placeholder="Ex: Clínica de estética, tons rosa e dourado, 6 slides sobre botox, público feminino 30-50, tom sofisticado e elegante..."></textarea>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+            <div class="chip" onclick="addBriefChip('sofisticado e elegante')">Sofisticado</div>
+            <div class="chip" onclick="addBriefChip('jovem e descontraído')">Jovem</div>
+            <div class="chip" onclick="addBriefChip('minimalista')">Minimalista</div>
+            <div class="chip" onclick="addBriefChip('cores vibrantes')">Vibrante</div>
+            <div class="chip" onclick="addBriefChip('dark premium')">Dark</div>
+            <div class="chip" onclick="addBriefChip('paleta pastel')">Pastel</div>
+          </div>
+        </div>
+        <div class="g2" style="margin-bottom:10px;">
+          <div class="fgroup"><label>Rede social</label><select id="d-rede"><option>Instagram</option><option>LinkedIn</option><option>TikTok</option></select></div>
+          <div class="fgroup"><label>Slides</label><select id="d-nsl"><option value="5">5</option><option value="7" selected>7</option><option value="10">10</option></select></div>
+          <div class="fgroup"><label>Objetivo</label><select id="d-obj"><option>Educar</option><option>Vender</option><option>Engajar</option><option>Autoridade</option></select></div>
+          <div class="fgroup"><label>Público</label><select id="d-pub"><option>Geral</option><option>Empreendedores</option><option>Jovens 18-25</option><option>Adultos 30-50</option><option>B2B</option></select></div>
+        </div>
+        <button class="btn btn-primary btn-full" id="btn-des" onclick="gerarDesign()"><i class="ti ti-sparkles"></i>Criar design com IA</button>
+        <div class="status" id="d-status"></div>
+        <div id="d-meta" style="margin-top:10px;display:none;"></div>
+        <div style="margin-top:8px;display:none;flex-wrap:wrap;gap:6px;" id="d-vars">
+          <button class="btn btn-sec btn-sm" onclick="varStyle('mais minimalista')">Minimalista</button>
+          <button class="btn btn-sec btn-sm" onclick="varStyle('mais bold e impactante')">Bold</button>
+          <button class="btn btn-sec btn-sm" onclick="varStyle('paleta mais clara')">Claro</button>
+          <button class="btn btn-sec btn-sm" onclick="varStyle('dark premium')">Dark</button>
+        </div>
+      </div>
+      <div>
+        <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;min-height:380px;display:flex;flex-direction:column;">
+          <div style="background:var(--bg2);padding:9px 13px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12px;font-weight:500;color:var(--text2);" id="d-name">Preview</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sec btn-sm" onclick="dPrev()">‹</button>
+              <span style="font-size:11px;color:var(--text3);padding:0 4px;" id="d-cnt">—</span>
+              <button class="btn btn-sec btn-sm" onclick="dNext()">›</button>
+            </div>
+          </div>
+          <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:14px;" id="d-canvas-wrap">
+            <div id="d-empty" style="text-align:center;color:var(--text3);">
+              <i class="ti ti-brush" style="font-size:36px;"></i>
+              <p style="font-size:13px;margin-top:10px;">Preencha o briefing<br>e crie o design</p>
+            </div>
+            <div id="d-thinking" style="display:none;text-align:center;">
+              <div class="dots-anim"><span></span><span></span><span></span></div>
+              <p style="font-size:12px;color:var(--text2);margin-top:8px;" id="d-tmsg">Gerando design...</p>
+            </div>
+            <canvas id="d-canvas" style="border-radius:8px;max-width:100%;max-height:320px;display:none;"></canvas>
+          </div>
+          <div style="padding:8px 13px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;" id="d-bot">
+            <div style="display:flex;gap:3px;" id="d-dots"></div>
+            <div style="display:flex;gap:5px;">
+              <button class="btn btn-sec btn-sm" onclick="dExPNG()"><i class="ti ti-photo" style="font-size:11px;"></i>PNG</button>
+              <button class="btn btn-sec btn-sm" onclick="dExPDF()"><i class="ti ti-file-type-pdf" style="font-size:11px;"></i>PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ PREVIEW ════ -->
+  <div class="panel" id="panel-preview">
+    <p class="sec-title">Visualização da página</p>
+    <p class="sec-sub">Veja como seu post vai aparecer em cada rede social</p>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start;">
+      <div>
+        <div style="display:flex;gap:6px;margin-bottom:12px;" id="pv-nets">
+          <button class="plat-btn sel" onclick="setPrevNet('ig',this)">Instagram</button>
+          <button class="plat-btn" onclick="setPrevNet('li',this)">LinkedIn</button>
+          <button class="plat-btn" onclick="setPrevNet('tt',this)">TikTok</button>
+        </div>
+        <div class="phone">
+          <div class="phone-notch"><div class="phone-notch-dot"></div></div>
+          <div class="phone-screen" id="phone-screen"></div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;">
+          <button class="btn btn-sec btn-sm" onclick="prevPrevSlide()">‹ Anterior</button>
+          <button class="btn btn-sec btn-sm" onclick="nextPrevSlide()">Próximo ›</button>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:12px;">
+          <p style="font-size:13px;font-weight:600;margin-bottom:12px;">Personalizar</p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="fgroup"><label>Nome do perfil</label><input type="text" id="pv-nome" value="seuperfil" oninput="renderPhone()"></div>
+            <div class="fgroup"><label>Legenda</label><textarea id="pv-leg" oninput="renderPhone()">Você está perdendo dinheiro sem saber disso 👇 Veja os 5 erros mais comuns no marketing digital.</textarea></div>
+            <div class="fgroup"><label>Hashtags</label><input type="text" id="pv-tags" value="#marketing #instagram #dicas" oninput="renderPhone()"></div>
+            <div class="fgroup"><label>Título do slide</label><input type="text" id="pv-title" value="5 erros que destroem seu alcance" oninput="renderPhone()"></div>
+            <div class="fgroup"><label>Cor de fundo dos slides</label>
+              <div class="color-row" id="pv-bg">
+                <div class="cswatch sel" style="background:#1a1a2e;" data-col="#1a1a2e" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#7c3aed;" data-col="#7c3aed" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#dc2626;" data-col="#dc2626" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#0f766e;" data-col="#0f766e" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#1d4ed8;" data-col="#1d4ed8" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#be185d;" data-col="#be185d" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#374151;" data-col="#374151" onclick="setPvBg(this)"></div>
+                <div class="cswatch" style="background:#fff;border:1px solid #ccc;" data-col="#ffffff" onclick="setPvBg(this)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ CALENDÁRIO ════ -->
+  <div class="panel" id="panel-calendario">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-sec btn-sm" onclick="changeMonth(-1)">‹</button>
+        <span style="font-size:16px;font-weight:600;min-width:150px;text-align:center;" id="cal-title"></span>
+        <button class="btn btn-sec btn-sm" onclick="changeMonth(1)">›</button>
+      </div>
+      <button class="btn btn-primary btn-sm" id="btn-cal" onclick="gerarCalIA()"><i class="ti ti-sparkles"></i>Gerar mês com IA</button>
+    </div>
+    <div class="g4" style="margin-bottom:1.25rem;" id="cal-stats"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:.875rem;">
+      <span class="pill pill-purple">Carrossel</span>
+      <span class="pill pill-pink">Reels</span>
+      <span class="pill pill-blue">Feed</span>
+      <span class="pill pill-green">Stories</span>
+      <span class="pill pill-navy">LinkedIn</span>
+      <span class="pill pill-teal">TikTok</span>
+    </div>
+    <div class="cal-grid" id="cal-grid">
+      <div class="day-hdr">Dom</div><div class="day-hdr">Seg</div><div class="day-hdr">Ter</div>
+      <div class="day-hdr">Qua</div><div class="day-hdr">Qui</div><div class="day-hdr">Sex</div><div class="day-hdr">Sáb</div>
+    </div>
+  </div>
+
+  <!-- ════ EXPORTAR ════ -->
+  <div class="panel" id="panel-exportar">
+    <p class="sec-title">Exportar slides</p>
+    <p class="sec-sub">Gere PNGs ou PDF prontos para postar</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div>
+        <div class="card" style="margin-bottom:12px;">
+          <p style="font-size:13px;font-weight:600;margin-bottom:12px;">Configurações</p>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="fgroup"><label>Formato de exportação</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;" id="exp-fmts">
+                <button class="plat-btn sel" onclick="setExpFmt('square',this)">Quadrado 1:1</button>
+                <button class="plat-btn" onclick="setExpFmt('portrait',this)">Retrato 4:5</button>
+                <button class="plat-btn" onclick="setExpFmt('story',this)">Story 9:16</button>
+              </div>
+            </div>
+            <div class="fgroup"><label>Cor de fundo</label>
+              <div class="color-row" id="exp-bg">
+                <div class="cswatch sel" style="background:#1a1a2e;" data-col="#1a1a2e" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#7c3aed;" data-col="#7c3aed" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#dc2626;" data-col="#dc2626" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#0f766e;" data-col="#0f766e" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#1d4ed8;" data-col="#1d4ed8" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#be185d;" data-col="#be185d" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#374151;" data-col="#374151" onclick="setExpBg(this)"></div>
+                <div class="cswatch" style="background:#fff;border:1px solid #ccc;" data-col="#ffffff" onclick="setExpBg(this)"></div>
+              </div>
+            </div>
+            <div class="fgroup"><label>Cor do texto</label>
+              <div class="color-row" id="exp-txt">
+                <div class="cswatch sel" style="background:#fff;border:1px solid #ccc;" data-col="#ffffff" onclick="setExpTxt(this)"></div>
+                <div class="cswatch" style="background:#f0f0f0;border:1px solid #ccc;" data-col="#f0f0f0" onclick="setExpTxt(this)"></div>
+                <div class="cswatch" style="background:#fef9c3;border:1px solid #ccc;" data-col="#fef9c3" onclick="setExpTxt(this)"></div>
+                <div class="cswatch" style="background:#111;" data-col="#111111" onclick="setExpTxt(this)"></div>
+              </div>
+            </div>
+            <div class="fgroup"><label>Marca d'água / @perfil</label>
+              <input type="text" id="exp-marca" placeholder="@seuperfil" oninput="renderExpThumbs()">
+            </div>
+          </div>
+        </div>
+        <div class="g3" style="margin-bottom:8px;">
+          <button class="btn btn-sec" style="flex-direction:column;align-items:center;padding:.875rem;gap:5px;" onclick="expPNG()">
+            <i class="ti ti-photo" style="font-size:20px;"></i><span style="font-size:11px;">PNG atual</span></button>
+          <button class="btn btn-sec" style="flex-direction:column;align-items:center;padding:.875rem;gap:5px;" onclick="expPDF()">
+            <i class="ti ti-file-type-pdf" style="font-size:20px;"></i><span style="font-size:11px;">PDF todos</span></button>
+          <button class="btn btn-sec" style="flex-direction:column;align-items:center;padding:.875rem;gap:5px;" onclick="expAllPNG()">
+            <i class="ti ti-stack" style="font-size:20px;"></i><span style="font-size:11px;">PNG todos</span></button>
+        </div>
+        <div class="status" id="exp-status"></div>
+        <div class="prog-bar" id="exp-prog"><div class="prog-fill" id="exp-progfill"></div></div>
+      </div>
+      <div>
+        <p style="font-size:13px;font-weight:600;margin-bottom:6px;">Slides <span style="font-weight:400;color:var(--text3);font-size:12px;">— clique para selecionar</span></p>
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <button class="btn btn-sec btn-sm" onclick="expSelAll()">Todos</button>
+          <button class="btn btn-sec btn-sm" onclick="expDeselAll()">Nenhum</button>
+        </div>
+        <div id="exp-thumbs"></div>
+        <canvas id="exp-canvas" style="display:none;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ IA ESTRATÉGICA ════ -->
+  <div class="panel" id="panel-ia">
+    <p class="sec-title">IA Estratégica</p>
+    <p class="sec-sub">Converse sobre estratégia de conteúdo, métricas e calendário</p>
+    <div class="g4" style="margin-bottom:1.25rem;">
+      <div class="metric-card"><div class="metric-val">3,2%</div><div class="metric-lbl">Engajamento</div></div>
+      <div class="metric-card"><div class="metric-val">1.840</div><div class="metric-lbl">Alcance médio</div></div>
+      <div class="metric-card"><div class="metric-val">217</div><div class="metric-lbl">Salvamentos</div></div>
+      <div class="metric-card"><div class="metric-val">+31%</div><div class="metric-lbl">vs mês anterior</div></div>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:12px;">
+      <div class="ia-msgs" id="ia-msgs">
+        <div class="ia-msg ai">Olá! Sou sua assistente de estratégia de conteúdo. Posso analisar seu fluxo de postagens, sugerir melhorias, criar calendários e muito mais. Por onde quer começar?</div>
+      </div>
+      <div style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--border);">
+        <input type="text" id="ia-input" placeholder="Pergunta sobre estratégia, métricas, calendário..." onkeydown="if(event.key==='Enter')enviarIA()" style="flex:1;" />
+        <button class="btn btn-primary btn-sm" onclick="enviarIA()"><i class="ti ti-send"></i></button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn btn-sec btn-sm" onclick="pergIA('Qual o melhor horário para postar no Instagram?')">Melhor horário ↗</button>
+      <button class="btn btn-sec btn-sm" onclick="pergIA('Quantas vezes por semana devo postar para crescer?')">Frequência ideal ↗</button>
+      <button class="btn btn-sec btn-sm" onclick="pergIA('Analise: engajamento 3,2%, alcance caiu 12%, salvamentos subiram 31%. O que devo mudar?')">Analisar métricas ↗</button>
+      <button class="btn btn-sec btn-sm" onclick="pergIA('Monte um calendário de conteúdo para o próximo mês com temas e formatos variados.')">Calendário mensal ↗</button>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL CALENDÁRIO -->
+<div class="modal-wrap" id="cal-modal" onclick="if(event.target===this)closeCal()">
+  <div class="modal">
+    <h3 id="cal-modal-title">Adicionar post</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="fgroup"><label>Título</label><input type="text" id="cal-f-titulo" placeholder="Ex: 5 dicas de copywriting..." /></div>
+      <div class="fgroup"><label>Formato</label>
+        <select id="cal-f-fmt">
+          <option value="carrossel">Carrossel</option><option value="reels">Reels</option>
+          <option value="feed">Feed</option><option value="stories">Stories</option>
+          <option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option>
+        </select>
+      </div>
+      <div class="fgroup"><label>Horário</label><input type="text" id="cal-f-hora" placeholder="18:00" /></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:1.25rem;">
+      <button class="btn btn-sec" style="flex:1;" onclick="closeCal()">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="saveCal()">Salvar post</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const { jsPDF } = window.jspdf;
+const NOW = new Date();
+let calYear = NOW.getFullYear(), calMonth = NOW.getMonth();
+let calPosts = {}, calEditDay = null, calEditIdx = null;
+let pvNet = 'ig', pvBg = '#1a1a2e', pvSlide = 0;
+let pvSlides = [
+  {titulo:'5 erros que destroem seu alcance',corpo:'A maioria comete esses erros sem perceber. Arrasta para descobrir.'},
+  {titulo:'Erro #1: Sem consistência',corpo:'O algoritmo prioriza quem aparece com regularidade.'},
+  {titulo:'Erro #2: Horário errado',corpo:'Poste quando seu público está online para maximizar alcance.'},
+  {titulo:'Erro #3: Sem CTA',corpo:'Se você não pede o engajamento, as pessoas não interagem.'},
+  {titulo:'Erro #4: Copiar concorrentes',corpo:'Seu diferencial é você. Conteúdo genérico se perde no feed.'},
+  {titulo:'Erro #5: Sem métricas',corpo:'Sem dados, você navega no escuro. Revise seus números.'},
+  {titulo:'Salva esse post!',corpo:'Aplique uma correção por dia. Em 5 dias você já vai sentir a diferença.'}
+];
+let expSlides = [...pvSlides];
+let expSel = new Set(), expCfg = {fmt:'square',bg:'#1a1a2e',txt:'#ffffff'};
+let designData = null, dSlide = 0;
+let iaHistory = [{role:'assistant',content:'Olá! Sou sua assistente de estratégia de conteúdo. Posso analisar seu fluxo de postagens, sugerir melhorias, criar calendários e muito mais. Por onde quer começar?'}];
+
+/* ── API KEY ── */
+function getKey(){ return document.getElementById('api-key').value.trim(); }
+function checkKey(){ if(!getKey()){ alert('Insira sua chave da API Anthropic no campo do cabeçalho para usar a IA.'); return false; } return true; }
+
+/* ── CORE AI ── */
+async function callAI(prompt, history, system){
+  const msgs = history || [{role:'user',content:prompt}];
+  const body = {model:'claude-sonnet-4-20250514', max_tokens:1000, messages:msgs};
+  if(system) body.system = system;
+  const r = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify(body)
+  });
+  const d = await r.json();
+  if(d.error) throw new Error(d.error.message);
+  return d.content.map(i=>i.text||'').join('');
+}
+
+/* ── TABS ── */
+function goTab(id, el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  if(el) el.classList.add('active');
+  if(id==='preview') renderPhone();
+  if(id==='exportar'){ expSelAll(); renderExpThumbs(); }
+  if(id==='calendario') renderCal();
+}
+
+/* ── CARROSSEL ── */
+function selP(el){ document.querySelectorAll('#c-plats .plat-btn').forEach(b=>b.classList.remove('sel')); el.classList.add('sel'); }
+async function gerarCarrossel(){
+  if(!checkKey()) return;
+  const tema = document.getElementById('c-tema').value.trim();
+  if(!tema){ document.getElementById('c-tema').focus(); return; }
+  const plat = document.querySelector('#c-plats .plat-btn.sel')?.textContent||'Instagram';
+  const n = document.getElementById('c-slides').value;
+  const btn = document.getElementById('btn-car');
+  btn.disabled=true; btn.innerHTML='<i class="ti ti-loader"></i>Gerando...';
+  setStatus('c',`Criando ${n} slides...`,20);
+  const prompt=`Especialista em marketing de conteúdo para ${plat}. Crie carrossel com ${n} slides.
+Nicho: ${document.getElementById('c-nicho').value||'geral'}, Objetivo: ${document.getElementById('c-obj').value}, Tom: ${document.getElementById('c-tom').value}
+Tema: ${tema}
+JSON SOMENTE sem markdown: {"titulo":"título","slides":[{"num":1,"titulo":"","corpo":"","cta":""}]}`;
+  try{
+    const r = await callAI(prompt);
+    const d = JSON.parse(r.replace(/```json|```/g,'').trim());
+    pvSlides = d.slides.map(s=>({titulo:s.titulo,corpo:s.corpo}));
+    expSlides = [...pvSlides];
+    renderCarrossel(d, plat);
+    setStatus('c','✓ Slides prontos!',100);
+    setTimeout(()=>setStatus('c',''),3000);
+  }catch(e){ setStatus('c','Erro: '+e.message); }
+  btn.disabled=false; btn.innerHTML='<i class="ti ti-sparkles"></i>Gerar com IA';
+}
+function renderCarrossel(data, plat){
+  const cores={Instagram:{bg:'#fdf2f8',acc:'#be185d',cls:'pill-pink'},LinkedIn:{bg:'#eff6ff',acc:'#1d4ed8',cls:'pill-blue'},TikTok:{bg:'#f0fdf4',acc:'#15803d',cls:'pill-teal'}};
+  const c = cores[plat]||cores.Instagram;
+  let html='<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;margin-top:1.25rem;">';
+  data.slides.forEach((s,i)=>{
+    const last=i===data.slides.length-1;
+    html+=`<div class="scard" style="background:${last?c.bg:'var(--bg)'};border-color:${last?c.acc+'44':'var(--border)'};">
+      <div><div class="scard-num">Slide ${s.num}/${data.slides.length}</div><span class="pill ${c.cls}" style="font-size:10px;">${plat}</span></div>
+      <p class="scard-title">${s.titulo}</p>
+      <div><p class="scard-body">${s.corpo}</p>${s.cta?`<p class="scard-cta" style="background:${c.bg};color:${c.acc};">${s.cta}</p>`:''}</div>
+    </div>`;
+  });
+  html+='</div>';
+  document.getElementById('c-result').innerHTML=html;
+}
+
+/* ── IA DESIGNER ── */
+function addBriefChip(t){ const ta=document.getElementById('d-brief'); ta.value=(ta.value?ta.value.trim()+', ':'')+t; }
+async function gerarDesign(){
+  if(!checkKey()) return;
+  const brief=document.getElementById('d-brief').value.trim();
+  if(!brief){ document.getElementById('d-brief').focus(); return; }
+  const btn=document.getElementById('btn-des');
+  btn.disabled=true; btn.innerHTML='<i class="ti ti-loader"></i>Criando...';
+  document.getElementById('d-empty').style.display='none';
+  document.getElementById('d-thinking').style.display='block';
+  document.getElementById('d-canvas').style.display='none';
+  setStatus('d','Analisando briefing...');
+  const msgs=['Escolhendo paleta e cores...','Definindo tipografia...','Gerando slides...'];
+  let mi=0; const iv=setInterval(()=>{ if(mi<msgs.length){ document.getElementById('d-tmsg').textContent=msgs[mi++]; } },1400);
+  const prompt=`Designer de carrosséis para redes sociais. Briefing: ${brief}. Rede: ${document.getElementById('d-rede').value}. Slides: ${document.getElementById('d-nsl').value}. Objetivo: ${document.getElementById('d-obj').value}. Público: ${document.getElementById('d-pub').value}.
+JSON SOMENTE sem markdown:
+{"nome":"nome criativo até 30 chars","paleta":{"bg_primario":"#hex","bg_secundario":"#hex","texto_primario":"#hex","texto_secundario":"#hex","destaque":"#hex"},"estilo":"1 frase","tipografia":"2 palavras","slides":[{"tipo":"capa|conteudo|cta","titulo":"até 50 chars","corpo":"até 90 chars","destaque":"palavra opcional ou vazio"}]}`;
+  try{
+    const r=await callAI(prompt);
+    designData=JSON.parse(r.replace(/```json|```/g,'').trim());
+    dSlide=0;
+    document.getElementById('d-thinking').style.display='none';
+    document.getElementById('d-canvas').style.display='block';
+    document.getElementById('d-vars').style.display='flex';
+    drawDesignSlide(dSlide); renderDDots(); showDMeta();
+    setStatus('d','✓ Design criado!');
+    setTimeout(()=>setStatus('d',''),3000);
+  }catch(e){
+    document.getElementById('d-thinking').style.display='none';
+    document.getElementById('d-empty').style.display='block';
+    setStatus('d','Erro: '+e.message);
+  }
+  clearInterval(iv);
+  btn.disabled=false; btn.innerHTML='<i class="ti ti-sparkles"></i>Criar design com IA';
+}
+function wrapT(ctx,text,x,y,maxW,lh){ const words=text.split(' '); let line='',lines=[]; words.forEach(w=>{ const t=line?line+' '+w:w; if(ctx.measureText(t).width>maxW){lines.push(line);line=w;}else line=t; }); lines.push(line); lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lh)); return lines.length; }
+function drawDesignSlide(idx){
+  if(!designData) return;
+  const s=designData.slides[idx], p=designData.paleta;
+  const cv=document.getElementById('d-canvas');
+  const W=1080,H=1080; cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+  const bg=s.tipo==='capa'?p.bg_secundario:(s.tipo==='cta'?p.destaque:p.bg_primario);
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  const pad=80;
+  ctx.fillStyle=p.destaque; ctx.fillRect(pad,pad*.55,55,5);
+  ctx.fillStyle=p.texto_secundario; ctx.font=`400 ${Math.round(W*.022)}px Arial, sans-serif`;
+  ctx.fillText(`${idx+1} / ${designData.slides.length}`,pad,pad*.52);
+  if(s.destaque){
+    ctx.font=`bold ${Math.round(W*.16)}px Arial, sans-serif`; ctx.fillStyle=p.destaque; ctx.globalAlpha=.12;
+    ctx.fillText(s.destaque,pad,H*.62); ctx.globalAlpha=1;
+    ctx.font=`bold ${Math.round(W*.09)}px Arial, sans-serif`; ctx.fillStyle=p.destaque;
+    ctx.fillText(s.destaque,pad,H*.6);
+  }
+  const tsz=s.tipo==='capa'?Math.round(W*.062):Math.round(W*.052);
+  ctx.font=`bold ${tsz}px Arial, sans-serif`; ctx.fillStyle=p.texto_primario;
+  const ty=s.destaque?H*.68:(s.tipo==='capa'?H*.42:H*.44);
+  const ln=wrapT(ctx,s.titulo,pad,ty,W-pad*2,tsz*1.25);
+  if(s.corpo){ const bsz=Math.round(W*.031); ctx.font=`400 ${bsz}px Arial, sans-serif`; ctx.fillStyle=p.texto_secundario; ctx.globalAlpha=.8; wrapT(ctx,s.corpo,pad,ty+ln*tsz*1.3+24,W-pad*2,bsz*1.55); ctx.globalAlpha=1; }
+  ctx.fillStyle=p.texto_secundario; ctx.font=`400 ${Math.round(W*.022)}px Arial, sans-serif`; ctx.globalAlpha=.4;
+  ctx.fillText('@seuperfil',pad,H-pad*.55); ctx.globalAlpha=1;
+  document.getElementById('d-cnt').textContent=`${idx+1} / ${designData.slides.length}`;
+  document.getElementById('d-name').textContent=designData.nome||'Preview';
+}
+function renderDDots(){ const el=document.getElementById('d-dots'); el.innerHTML=''; if(!designData)return; designData.slides.forEach((_,i)=>{ const d=document.createElement('div'); d.style.cssText=`width:6px;height:6px;border-radius:50%;background:${i===dSlide?'#111':'var(--border)'};cursor:pointer;`; d.onclick=()=>{dSlide=i;drawDesignSlide(i);renderDDots();}; el.appendChild(d); }); }
+function showDMeta(){ if(!designData)return; const p=designData.paleta; document.getElementById('d-meta').style.display='block'; document.getElementById('d-meta').innerHTML=`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><div style="display:flex;gap:4px;">${Object.values(p).map(c=>`<div style="width:14px;height:14px;border-radius:50%;background:${c};border:1px solid #ccc;flex-shrink:0;"></div>`).join('')}</div><span style="font-size:11px;color:var(--text2);">${designData.estilo||''}</span></div>`; }
+function dPrev(){ if(!designData)return; dSlide=(dSlide-1+designData.slides.length)%designData.slides.length; drawDesignSlide(dSlide);renderDDots(); }
+function dNext(){ if(!designData)return; dSlide=(dSlide+1)%designData.slides.length; drawDesignSlide(dSlide);renderDDots(); }
+async function varStyle(inst){
+  if(!checkKey()||!designData)return;
+  document.getElementById('d-thinking').style.display='block'; document.getElementById('d-canvas').style.display='none';
+  try{ const r=await callAI(`Designer. Modifique este JSON para ficar "${inst}": ${JSON.stringify(designData)}. JSON completo sem markdown.`); designData=JSON.parse(r.replace(/```json|```/g,'').trim()); drawDesignSlide(dSlide); renderDDots(); showDMeta(); }catch(e){}
+  document.getElementById('d-thinking').style.display='none'; document.getElementById('d-canvas').style.display='block';
+}
+function dExPNG(){ if(!designData)return; document.getElementById('d-canvas').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`slide_${dSlide+1}.png`;a.click();}); }
+function dExPDF(){ if(!designData)return; const pdf=new jsPDF({orientation:'p',unit:'px',format:[1080,1080]}); designData.slides.forEach((_,i)=>{if(i>0)pdf.addPage([1080,1080],'p');drawDesignSlide(i);pdf.addImage(document.getElementById('d-canvas').toDataURL('image/png'),'PNG',0,0,1080,1080);}); drawDesignSlide(dSlide); pdf.save(`${designData.nome||'carrossel'}.pdf`); }
+
+/* ── PREVIEW ── */
+function setPrevNet(n,el){ pvNet=n; document.querySelectorAll('#pv-nets .plat-btn').forEach(b=>b.classList.remove('sel')); el.classList.add('sel'); renderPhone(); }
+function setPvBg(el){ pvBg=el.dataset.col; document.querySelectorAll('#pv-bg .cswatch').forEach(e=>e.classList.remove('sel')); el.classList.add('sel'); renderPhone(); }
+function prevPrevSlide(){ pvSlide=(pvSlide-1+pvSlides.length)%pvSlides.length; renderPhone(); }
+function nextPrevSlide(){ pvSlide=(pvSlide+1)%pvSlides.length; renderPhone(); }
+function renderPhone(){
+  const nome=document.getElementById('pv-nome')?.value||'perfil';
+  const leg=document.getElementById('pv-leg')?.value||'';
+  const tags=document.getElementById('pv-tags')?.value||'';
+  const s=pvSlides[pvSlide]||{titulo:document.getElementById('pv-title')?.value||'',corpo:''};
+  const ini=nome.slice(0,2).toUpperCase();
+  const dots=pvSlides.map((_,i)=>`<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${i===pvSlide?'#111':'#ddd'};margin:0 2px;"></span>`).join('');
+  let html='';
+  if(pvNet==='ig'){
+    html=`<div style="background:#fff;">
+      <div style="padding:6px 10px;font-size:17px;font-weight:700;color:#111;font-family:serif;">Instagram</div>
+      <div style="height:.5px;background:#dbdbdb;"></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;">
+        <div style="width:30px;height:30px;border-radius:50%;background:${pvBg};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;">${ini}</div>
+        <div><div style="font-size:12px;font-weight:600;color:#111;">${nome}<span style="color:#0095f6;font-weight:400;font-size:11px;"> • Seguir</span></div></div>
+        <span style="margin-left:auto;color:#888;font-size:18px;">···</span>
+      </div>
+      <div style="background:${pvBg};height:250px;display:flex;flex-direction:column;justify-content:space-between;padding:16px;">
+        <span style="font-size:9px;color:#fff;opacity:.55;">${pvSlide+1} / ${pvSlides.length}</span>
+        <p style="font-size:16px;font-weight:700;color:#fff;line-height:1.3;">${s.titulo}</p>
+        <p style="font-size:11px;color:#fff;opacity:.8;line-height:1.5;">${s.corpo}</p>
+      </div>
+      <div style="text-align:center;padding:5px 0 2px;">${dots}</div>
+      <div style="display:flex;gap:12px;padding:7px 10px;"><span style="font-size:22px;">♡</span><span style="font-size:22px;">💬</span><span style="font-size:22px;">↗</span><span style="font-size:22px;margin-left:auto;">🔖</span></div>
+      <div style="font-size:12px;font-weight:600;padding:0 10px 3px;">1.243 curtidas</div>
+      <div style="font-size:12px;padding:0 10px 4px;"><span style="font-weight:600;">${nome}</span> ${leg}</div>
+      <div style="font-size:11px;color:#00376b;padding:0 10px 12px;">${tags}</div>
+    </div>`;
+  } else if(pvNet==='li'){
+    html=`<div style="background:#f3f2ef;padding:8px;">
+      <div style="background:#fff;border-radius:6px;overflow:hidden;">
+        <div style="display:flex;gap:8px;padding:8px 10px;">
+          <div style="width:38px;height:38px;border-radius:50%;background:${pvBg};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0;">${ini}</div>
+          <div><div style="font-size:12px;font-weight:600;">${nome}</div><div style="font-size:10px;color:#666;">Marketing · 2.847 seguidores · 1h</div></div>
+        </div>
+        <div style="font-size:12px;padding:2px 10px 8px;line-height:1.6;">${leg}</div>
+        <div style="background:${pvBg};padding:22px;display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p style="font-size:15px;font-weight:700;color:#fff;text-align:center;line-height:1.35;">${s.titulo}</p>
+          <p style="font-size:11px;color:#fff;opacity:.8;text-align:center;">${s.corpo}</p>
+        </div>
+        <div style="font-size:11px;color:#666;padding:5px 10px;">👍❤️💡 847 reações · 93 comentários</div>
+        <div style="display:flex;border-top:.5px solid #e0e0e0;">
+          ${['Curtir','Comentar','Repostar','Enviar'].map(a=>`<div style="flex:1;text-align:center;padding:9px 0;font-size:11px;color:#666;">${a}</div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  } else {
+    html=`<div style="background:#000;">
+      <div style="background:#111;display:flex;justify-content:space-between;padding:6px 12px;">
+        <span style="color:#fff;font-size:11px;">Seguindo</span><span style="color:#fff;font-size:12px;font-weight:700;">Para você</span><span style="color:#fff;font-size:18px;">🔍</span>
+      </div>
+      <div style="background:linear-gradient(160deg,${pvBg} 0%,#000 100%);min-height:370px;padding:12px;display:flex;align-items:flex-end;position:relative;">
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;">
+          <p style="color:#fff;font-size:17px;font-weight:700;text-align:center;line-height:1.35;">${s.titulo}</p>
+        </div>
+        <div style="position:absolute;right:10px;bottom:70px;display:flex;flex-direction:column;gap:14px;align-items:center;">
+          <div style="width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:${pvBg};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;">${ini}</div>
+          ${['♡','💬','🔖','↗'].map(ic=>`<div style="text-align:center;"><span style="font-size:22px;color:#fff;">${ic}</span></div>`).join('')}
+        </div>
+        <div style="color:#fff;padding-right:50px;"><div style="font-size:13px;font-weight:700;">@${nome}</div><div style="font-size:11px;opacity:.85;">${leg.slice(0,70)}${leg.length>70?'...':''}</div></div>
+      </div>
+      <div style="background:#111;display:flex;justify-content:space-around;padding:7px 0;">
+        ${['🏠','🔍','➕','💬','👤'].map(ic=>`<span style="font-size:22px;">${ic}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+  document.getElementById('phone-screen').innerHTML=html;
+}
+
+/* ── CALENDÁRIO ── */
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const FMT_CLS={carrossel:'pill-purple',reels:'pill-pink',feed:'pill-blue',stories:'pill-green',linkedin:'pill-navy',tiktok:'pill-teal'};
+function calKey(d){ return `${calYear}-${calMonth}-${d}`; }
+function getCalPosts(d){ return calPosts[calKey(d)]||[]; }
+function setCalPosts(d,a){ calPosts[calKey(d)]=a; }
+function changeMonth(d){ calMonth+=d; if(calMonth>11){calMonth=0;calYear++;}if(calMonth<0){calMonth=11;calYear--;} renderCal(); }
+function renderCal(){
+  document.getElementById('cal-title').textContent=MESES[calMonth]+' '+calYear;
+  const first=new Date(calYear,calMonth,1).getDay();
+  const days=new Date(calYear,calMonth+1,0).getDate();
+  const grid=document.getElementById('cal-grid');
+  const hdrs=Array.from(grid.querySelectorAll('.day-hdr'));
+  grid.innerHTML=''; hdrs.forEach(h=>grid.appendChild(h));
+  for(let i=0;i<first;i++){ const e=document.createElement('div'); e.className='day-cell empty'; grid.appendChild(e); }
+  for(let d=1;d<=days;d++){
+    const isT=d===NOW.getDate()&&calMonth===NOW.getMonth()&&calYear===NOW.getFullYear();
+    const ps=getCalPosts(d);
+    const cell=document.createElement('div');
+    cell.className='day-cell'+(isT?' today':'');
+    cell.innerHTML=`<div class="dnum${isT?' tod':''}">${d}</div>${ps.slice(0,2).map((p,i)=>`<div class="dp ${FMT_CLS[p.formato]||'pill-blue'}" onclick="openCalModal(event,${d},${i})" title="${p.titulo}">${p.titulo||p.formato}</div>`).join('')}${ps.length>2?`<div style="font-size:9px;color:var(--text3);">+${ps.length-2} mais</div>`:''}<div style="font-size:9px;color:var(--text3);margin-top:2px;cursor:pointer;" onclick="openCalModal(event,${d},null)">+ add</div>`;
+    grid.appendChild(cell);
+  }
+  let tot=0,tipos={},dias_c=0;
+  for(let d=1;d<=days;d++){ const ps=getCalPosts(d); tot+=ps.length; if(ps.length)dias_c++; ps.forEach(p=>{tipos[p.formato]=(tipos[p.formato]||0)+1;}); }
+  const top=Object.entries(tipos).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('cal-stats').innerHTML=`
+    <div class="metric-card"><div class="metric-val">${tot}</div><div class="metric-lbl">posts no mês</div></div>
+    <div class="metric-card"><div class="metric-val">${dias_c}</div><div class="metric-lbl">dias ativos</div></div>
+    <div class="metric-card"><div class="metric-val">${top?top[1]:0}</div><div class="metric-lbl">${top?top[0]:'—'}</div></div>
+    <div class="metric-card"><div class="metric-val">${tot>0?Math.round(tot/4):0}</div><div class="metric-lbl">posts/semana</div></div>`;
+}
+function openCalModal(e,day,idx){ e.stopPropagation(); calEditDay=day; calEditIdx=idx; const p=idx!==null?getCalPosts(day)[idx]:null; document.getElementById('cal-f-titulo').value=p?p.titulo:''; document.getElementById('cal-f-fmt').value=p?p.formato:'carrossel'; document.getElementById('cal-f-hora').value=p?p.hora:''; document.getElementById('cal-modal-title').textContent=(idx!==null?'Editar':'Adicionar')+' post — dia '+day; document.getElementById('cal-modal').classList.add('open'); }
+function closeCal(){ document.getElementById('cal-modal').classList.remove('open'); }
+function saveCal(){ const arr=getCalPosts(calEditDay); const obj={titulo:document.getElementById('cal-f-titulo').value.trim(),formato:document.getElementById('cal-f-fmt').value,hora:document.getElementById('cal-f-hora').value.trim()}; if(calEditIdx!==null)arr[calEditIdx]=obj; else arr.push(obj); setCalPosts(calEditDay,arr); closeCal(); renderCal(); }
+async function gerarCalIA(){
+  if(!checkKey()) return;
+  const btn=document.getElementById('btn-cal'); btn.disabled=true; btn.innerHTML='<i class="ti ti-loader"></i>Gerando...';
+  const days=new Date(calYear,calMonth+1,0).getDate();
+  try{
+    const r=await callAI(`Estrategista de conteúdo. Crie calendário para ${MESES[calMonth]} ${calYear} (${days} dias). ~18-22 posts distribuídos estrategicamente. Formatos: carrossel,reels,feed,stories,linkedin,tiktok. JSON SOMENTE: {"posts":[{"dia":1,"titulo":"até 30 chars","formato":"carrossel","hora":"18:00"}]}`);
+    const d=JSON.parse(r.replace(/```json|```/g,'').trim());
+    d.posts.forEach(p=>{ const a=getCalPosts(p.dia); a.push({titulo:p.titulo,formato:p.formato,hora:p.hora||''}); setCalPosts(p.dia,a); });
+    renderCal();
+  }catch(e){ alert('Erro ao gerar calendário: '+e.message); }
+  btn.disabled=false; btn.innerHTML='<i class="ti ti-sparkles"></i>Gerar mês com IA';
+}
+
+/* ── EXPORTAR ── */
+const EXP_DIMS={square:[1080,1080],portrait:[1080,1350],story:[1080,1920]};
+function setExpFmt(v,el){ expCfg.fmt=v; document.querySelectorAll('#exp-fmts .plat-btn').forEach(b=>b.classList.remove('sel')); el.classList.add('sel'); renderExpThumbs(); }
+function setExpBg(el){ expCfg.bg=el.dataset.col; document.querySelectorAll('#exp-bg .cswatch').forEach(e=>e.classList.remove('sel')); el.classList.add('sel'); renderExpThumbs(); }
+function setExpTxt(el){ expCfg.txt=el.dataset.col; document.querySelectorAll('#exp-txt .cswatch').forEach(e=>e.classList.remove('sel')); el.classList.add('sel'); renderExpThumbs(); }
+function expSelAll(){ expSlides.forEach((_,i)=>expSel.add(i)); renderExpThumbs(); }
+function expDeselAll(){ expSel.clear(); renderExpThumbs(); }
+function drawExpSlide(ctx,W,H,s,idx,tot){
+  const marca=document.getElementById('exp-marca')?.value||'';
+  ctx.fillStyle=expCfg.bg; ctx.fillRect(0,0,W,H);
+  const pad=W*.08;
+  ctx.fillStyle=expCfg.txt; ctx.font=`bold ${Math.round(W*.038)}px Arial, sans-serif`;
+  ctx.fillText(`${idx+1}/${tot}`,pad,pad*1.05);
+  if(marca){ ctx.font=`${Math.round(W*.026)}px Arial, sans-serif`; ctx.globalAlpha=.5; const mw=ctx.measureText(marca).width; ctx.fillText(marca,W-pad-mw,pad*1.05); ctx.globalAlpha=1; }
+  const tsz=Math.round(W*.05); ctx.font=`bold ${tsz}px Arial, sans-serif`; ctx.fillStyle=expCfg.txt;
+  const words=s.titulo.split(' '); let ln='',lns=[]; words.forEach(w=>{ const t=ln?ln+' '+w:w; if(ctx.measureText(t).width>W-pad*2){lns.push(ln);ln=w;}else ln=t; }); lns.push(ln);
+  const ty=H*.42; lns.forEach((l,i)=>ctx.fillText(l,pad,ty+i*tsz*1.3));
+  const bsz=Math.round(W*.031); ctx.font=`400 ${bsz}px Arial, sans-serif`; ctx.globalAlpha=.75;
+  const bw=s.corpo.split(' '); let bl='',bls=[]; bw.forEach(w=>{ const t=bl?bl+' '+w:w; if(ctx.measureText(t).width>W-pad*2){bls.push(bl);bl=w;}else bl=t; }); bls.push(bl);
+  bls.forEach((l,i)=>ctx.fillText(l,pad,ty+lns.length*tsz*1.3+26+i*bsz*1.55)); ctx.globalAlpha=1;
+}
+function renderExpThumbs(){
+  const wrap=document.getElementById('exp-thumbs'); wrap.innerHTML='';
+  expSlides.forEach((s,i)=>{
+    const [W,H]=EXP_DIMS[expCfg.fmt]; const sc=72/W; const tw=72,th=Math.round(H*sc);
+    const div=document.createElement('div'); div.style.cssText='position:relative;cursor:pointer;flex-shrink:0;';
+    const cv=document.createElement('canvas'); cv.width=tw; cv.height=th;
+    const ctx=cv.getContext('2d'); ctx.scale(sc,sc); drawExpSlide(ctx,W,H,s,i,expSlides.length);
+    cv.style.cssText=`border-radius:6px;border:2px solid ${expSel.has(i)?'#111':'var(--border)'};display:block;`;
+    div.appendChild(cv);
+    if(expSel.has(i)){ const chk=document.createElement('div'); chk.innerHTML='✓'; chk.style.cssText='position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:700;'; div.appendChild(chk); }
+    const lbl=document.createElement('div'); lbl.style.cssText='text-align:center;font-size:9px;color:var(--text3);margin-top:3px;'; lbl.textContent=`S${i+1}`; div.appendChild(lbl);
+    div.onclick=()=>{ expSel.has(i)?expSel.delete(i):expSel.add(i); renderExpThumbs(); };
+    wrap.appendChild(div);
+  });
+}
+function buildExpCanvas(idx){ const [W,H]=EXP_DIMS[expCfg.fmt]; const cv=document.getElementById('exp-canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'); drawExpSlide(ctx,W,H,expSlides[idx],idx,expSlides.length); return cv; }
+function setExpStatus(msg,pct){ document.getElementById('exp-status').textContent=msg; const b=document.getElementById('exp-prog'); b.style.display=pct!==undefined?'block':'none'; if(pct!==undefined)document.getElementById('exp-progfill').style.width=pct+'%'; }
+function expPNG(){ const idxs=expSel.size>0?Array.from(expSel).sort((a,b)=>a-b):[0]; buildExpCanvas(idxs[0]).toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`slide_${idxs[0]+1}.png`;a.click();}); setExpStatus('✓ PNG exportado!',100); setTimeout(()=>setExpStatus(''),3000); }
+async function expAllPNG(){ const idxs=expSel.size>0?Array.from(expSel).sort((a,b)=>a-b):expSlides.map((_,i)=>i); setExpStatus('Exportando...',0); for(let n=0;n<idxs.length;n++){ await new Promise(res=>buildExpCanvas(idxs[n]).toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`slide_${idxs[n]+1}.png`;a.click();setTimeout(res,280);})); setExpStatus(`${n+1}/${idxs.length} exportados`,Math.round((n+1)/idxs.length*100)); } setExpStatus('✓ Todos exportados!',100); setTimeout(()=>setExpStatus(''),3000); }
+function expPDF(){ const idxs=expSel.size>0?Array.from(expSel).sort((a,b)=>a-b):expSlides.map((_,i)=>i); const [W,H]=EXP_DIMS[expCfg.fmt]; const ori=H>W?'p':'l'; const pdf=new jsPDF({orientation:ori,unit:'px',format:[W,H]}); idxs.forEach((idx,n)=>{if(n>0)pdf.addPage([W,H],ori);pdf.addImage(buildExpCanvas(idx).toDataURL('image/png'),'PNG',0,0,W,H);setExpStatus(`Gerando ${n+1}/${idxs.length}...`,Math.round((n+1)/idxs.length*90));}); pdf.save('carrossel.pdf'); setExpStatus('✓ PDF pronto!',100); setTimeout(()=>setExpStatus(''),3000); }
+
+/* ── IA ESTRATÉGICA ── */
+async function enviarIA(){
+  if(!checkKey()) return;
+  const inp=document.getElementById('ia-input'); const msg=inp.value.trim(); if(!msg)return;
+  inp.value=''; addMsg(msg,'user'); iaHistory.push({role:'user',content:msg});
+  const typing=addMsg('...','ai',true);
+  try{ const r=await callAI(null,iaHistory,'Você é especialista em estratégia de conteúdo para redes sociais. Responda de forma prática, objetiva e em português brasileiro.'); typing.textContent=r; iaHistory.push({role:'assistant',content:r}); }
+  catch(e){ typing.textContent='Erro: '+e.message; }
+}
+function pergIA(q){ document.getElementById('ia-input').value=q; enviarIA(); }
+function addMsg(txt,who,ret=false){ const wrap=document.getElementById('ia-msgs'); const d=document.createElement('div'); d.className='ia-msg '+who; d.textContent=txt; wrap.appendChild(d); wrap.scrollTop=wrap.scrollHeight; if(ret)return d; }
+function setStatus(id,msg,pct){ const s=document.getElementById(id+'-status'); if(s)s.textContent=msg; const b=document.getElementById(id+'-prog'); if(b)b.style.display=pct!==undefined?'block':'none'; if(pct!==undefined){const f=document.getElementById(id+'-progfill');if(f)f.style.width=pct+'%';} }
+
+/* ── INIT ── */
+renderPhone();
+renderCal();
+expSelAll();
+renderExpThumbs();
+</script>
+</body>
+</html>
